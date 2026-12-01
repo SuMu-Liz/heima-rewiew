@@ -1,0 +1,59 @@
+version: '3.8'
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: hmdp-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "@Zhy12191219"
+      MYSQL_DATABASE: hmdp
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d
+    networks:
+      - hmdp-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: hmdp-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - hmdp-net
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: hmdp-rabbitmq
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: sumu
+      RABBITMQ_DEFAULT_PASS: "123456"
+    networks:
+      - hmdp-net
+
+  backend:
+    build: .
+    container_name: hmdp-backend
+    ports:
+      - "8081:8081"
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+    # 关键：在容器内部，不能用 localhost 连其他容器，直接用上面的服务名覆盖配置
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hmdp?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_REDIS_HOST: redis
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+    networks:
+      - hmdp-net
+
+volumes:
+  mysql_data:
+
+networks:
+  hmdp-net:
